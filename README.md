@@ -7,7 +7,7 @@ of each layer, and uses rebuilt images to improve adversarial transferability.
 ## Environment
 
 ```bash
-pip install torch==2.11.0 torchvision==0.26.0 timm==1.0.26 numpy pillow
+pip install torch==2.11.0 torchvision==0.26.0 timm==1.0.26 numpy pillow inflect==7.5.0
 pip install transformers==4.51.3 accelerate sentencepiece python-pptx psd-tools
 pip install git+https://github.com/huggingface/diffusers
 ```
@@ -68,12 +68,11 @@ python evaluate_vlm.py --model llava15 --device cuda:0
 All three models receive the prompt `Describe the main object in this image in
 one short sentence.` Decoding is deterministic: greedy decoding, one beam, no
 sampling, and at most 32 new tokens. A caption is matched after lowercasing,
-removing punctuation, and normalizing common English plurals. All names listed
-for the ground-truth ImageNet synset are accepted as synonyms. Hypernyms are not
-accepted because they do not uniquely identify an ImageNet class. An attack is
-successful only when none of the accepted class names occurs in the caption.
-The script saves every caption, normalized caption, accepted name, decision, and
-runtime so the metric can be audited.
+removing punctuation, and normalizing common English plurals. The complete
+TorchVision ImageNet-1K category name must occur in the caption. Synonyms and
+hypernyms are not accepted. An attack is successful when this category name does
+not occur in the caption. The script saves every caption, normalized caption,
+category name, decision, and runtime so the metric can be audited.
 
 ## Runtime
 

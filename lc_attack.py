@@ -1,5 +1,3 @@
-"""Layered Composition Attack (LC-Attack)."""
-
 from __future__ import annotations
 
 import random
@@ -11,8 +9,6 @@ from layers import alpha_composite, apply_transform_chain, load_layer_batch, sam
 
 
 class LCAttack:
-    """Generate transferable adversarial examples from ordered RGBA layers."""
-
     VARIATION_SCALES = (0.5, 1.0, 1.5, 2.0, 2.5, 3.0)
 
     def __init__(

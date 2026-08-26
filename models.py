@@ -1,5 +1,3 @@
-"""ImageNet model loading used by LC-Attack generation and evaluation."""
-
 from __future__ import annotations
 
 import torch

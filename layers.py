@@ -1,5 +1,3 @@
-"""Ordered RGBA composition and layer-level input transformations."""
-
 from __future__ import annotations
 
 import random
@@ -28,7 +26,6 @@ TRANSFORM_POOL = (
 
 
 def alpha_composite(rgb: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
-    """Compose bottom-to-top layers with shapes [B, L, 3, H, W] and [B, L, 1, H, W]."""
     if rgb.ndim != 5 or alpha.ndim != 5:
         raise ValueError("rgb and alpha must be five-dimensional tensors")
     if rgb.shape[:2] != alpha.shape[:2] or rgb.shape[2] != 3 or alpha.shape[2] != 1:
@@ -47,7 +44,6 @@ def load_layer_batch(
     size: tuple[int, int],
     device: torch.device | str,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Load Qwen-Image-Layered RGBA outputs stored as layers/<image>/<1..L>.png."""
     batches = []
     root = Path(layer_root)
     for image_name in image_names:
@@ -71,7 +67,6 @@ def load_layer_batch(
 
 
 def sample_transform_chain() -> tuple[tuple[str, float | int | None], ...]:
-    """Sample two to four common image operations for one RGBA layer."""
     return tuple(random.choice(TRANSFORM_POOL) for _ in range(random.randint(2, 4)))
 
 
@@ -100,7 +95,6 @@ def apply_transform_chain(
     alpha: torch.Tensor,
     chain: tuple[tuple[str, float | int | None], ...],
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Apply spatial operations to RGB and an alpha copy with identical parameters."""
     for operation, value in chain:
         if operation == "identity":
             continue

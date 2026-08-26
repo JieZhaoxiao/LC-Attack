@@ -1,5 +1,3 @@
-"""Evaluate Res-50 adversarial examples on black-box vision language models."""
-
 from __future__ import annotations
 
 import argparse
@@ -10,10 +8,11 @@ import time
 import unicodedata
 from pathlib import Path
 
+import inflect
 import numpy as np
 import torch
 from PIL import Image
-from timm.data import ImageNetInfo
+from torchvision.models import ResNet50_Weights
 
 from data import ImageNetAttackDataset
 
@@ -29,17 +28,8 @@ MODEL_CONFIGS = {
     "instructblip": ("instructblip", "Salesforce/instructblip-vicuna-7b"),
     "llava15": ("llava", "llava-hf/llava-1.5-7b-hf"),
 }
-IMAGENET_INFO = ImageNetInfo()
-
-IRREGULAR_PLURALS = {
-    "children": "child",
-    "feet": "foot",
-    "geese": "goose",
-    "men": "man",
-    "mice": "mouse",
-    "teeth": "tooth",
-    "women": "woman",
-}
+IMAGENET_CLASS_NAMES = tuple(ResNet50_Weights.IMAGENET1K_V2.meta["categories"])
+INFLECT_ENGINE = inflect.engine()
 
 
 def parse_args():
@@ -61,51 +51,37 @@ def parse_args():
     return parser.parse_args()
 
 
-def _singularize(token: str) -> str:
-    if token in IRREGULAR_PLURALS:
-        return IRREGULAR_PLURALS[token]
-    if len(token) > 4 and token.endswith("ies"):
-        return token[:-3] + "y"
-    if len(token) > 4 and token.endswith(("ches", "shes", "xes", "zes")):
-        return token[:-2]
-    if len(token) > 3 and token.endswith("s") and not token.endswith(("ss", "us", "is")):
-        return token[:-1]
-    return token
-
-
 def normalize_tokens(text: str) -> tuple[str, ...]:
-    """Case-fold, remove punctuation, and normalize common English plurals."""
     ascii_text = (
         unicodedata.normalize("NFKD", text)
         .encode("ascii", "ignore")
         .decode("ascii")
         .casefold()
     )
-    return tuple(_singularize(token) for token in re.findall(r"[a-z0-9]+", ascii_text))
+    return tuple(re.findall(r"[a-z0-9]+", ascii_text))
 
 
-def class_aliases(label: int) -> tuple[str, ...]:
-    """Return ImageNet synset names; ambiguous hypernyms are intentionally excluded."""
-    description = IMAGENET_INFO.index_to_description(label)
-    aliases = []
-    for candidate in re.split(r"[,;/]", description):
-        candidate = candidate.strip()
-        if candidate and normalize_tokens(candidate):
-            aliases.append(candidate)
-    return tuple(dict.fromkeys(aliases))
+def same_word_form(actual: str, expected: str) -> bool:
+    return actual == expected or bool(INFLECT_ENGINE.compare_nouns(actual, expected))
 
 
-def contains_class_name(caption: str, aliases: tuple[str, ...]) -> bool:
+def class_name(label: int) -> str:
+    return IMAGENET_CLASS_NAMES[label]
+
+
+def contains_class_name(caption: str, expected_name: str) -> bool:
     caption_tokens = normalize_tokens(caption)
-    for alias in aliases:
-        alias_tokens = normalize_tokens(alias)
-        width = len(alias_tokens)
-        if any(
-            caption_tokens[start : start + width] == alias_tokens
-            for start in range(len(caption_tokens) - width + 1)
-        ):
-            return True
-    return False
+    expected_tokens = normalize_tokens(expected_name)
+    width = len(expected_tokens)
+    return any(
+        all(
+            same_word_form(actual, expected)
+            for actual, expected in zip(
+                caption_tokens[start : start + width], expected_tokens
+            )
+        )
+        for start in range(len(caption_tokens) - width + 1)
+    )
 
 
 def _move_inputs(inputs, device: torch.device, dtype: torch.dtype):
@@ -209,14 +185,14 @@ def main():
             caption = generator(image)
             torch.cuda.synchronize()
             seconds_by_image[image_name] = time.perf_counter() - image_started
-            aliases = class_aliases(label)
-            contains_name = contains_class_name(caption, aliases)
+            expected_name = class_name(label)
+            contains_name = contains_class_name(caption, expected_name)
             success = not contains_name
             successes += int(success)
             record = {
                 "image": image_name,
                 "label": label,
-                "accepted_class_names": aliases,
+                "class_name": expected_name,
                 "caption": caption,
                 "normalized_caption": " ".join(normalize_tokens(caption)),
                 "attack_success": success,
@@ -237,7 +213,8 @@ def main():
             "case_sensitive": False,
             "punctuation_sensitive": False,
             "plural_normalization": True,
-            "accepted_names": "all comma-separated names in the ImageNet synset description",
+            "class_name_source": "TorchVision ImageNet-1K category name",
+            "synonyms_accepted": False,
             "hypernyms_accepted": False,
         },
         "attack_success_rate_percent": 100.0 * successes / sample_count,

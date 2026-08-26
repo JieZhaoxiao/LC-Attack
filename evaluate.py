@@ -1,5 +1,3 @@
-"""Evaluate Res-50 adversarial examples on the black-box target classifiers."""
-
 from __future__ import annotations
 
 import argparse

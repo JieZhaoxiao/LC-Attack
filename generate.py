@@ -1,5 +1,3 @@
-"""Generate LC-Attack adversarial examples on a Res-50 or ViT-B surrogate."""
-
 from __future__ import annotations
 
 import argparse

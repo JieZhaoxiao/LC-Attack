@@ -1,5 +1,3 @@
-"""Dataset and lossless image I/O for the 1,000-image benchmark."""
-
 from __future__ import annotations
 
 import csv

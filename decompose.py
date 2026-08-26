@@ -1,5 +1,3 @@
-"""Decompose clean images into four ordered RGBA layers."""
-
 from __future__ import annotations
 
 import argparse
