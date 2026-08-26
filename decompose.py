@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import random
+import time
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +24,7 @@ def parse_args():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--steps", type=int, default=50)
     parser.add_argument("--resolution", type=int, default=640)
+    parser.add_argument("--timing-output", default="data/layers/decomposition_timing.json")
     return parser.parse_args()
 
 
@@ -47,6 +50,12 @@ def main():
 
     dataset = ImageNetAttackDataset(args.data_root)
     output_root = Path(args.output_dir)
+    timing_path = Path(args.timing_output)
+    seconds_by_image = {}
+    if timing_path.is_file():
+        previous = json.loads(timing_path.read_text(encoding="utf-8"))
+        if previous.get("num_layers") == args.layers:
+            seconds_by_image.update(previous.get("seconds_by_image", {}))
     for image_name, _ in dataset.records:
         destination = output_root / Path(image_name).stem
         expected = [destination / f"{index}.png" for index in range(1, args.layers + 1)]
@@ -55,6 +64,8 @@ def main():
 
         with Image.open(dataset.image_dir / image_name) as handle:
             image = handle.convert("RGBA")
+        torch.cuda.synchronize()
+        started = time.perf_counter()
         with torch.inference_mode():
             result = pipeline(
                 image=image,
@@ -68,11 +79,31 @@ def main():
                 cfg_normalize=True,
                 use_en_prompt=True,
             ).images[0]
+        torch.cuda.synchronize()
+        seconds_by_image[image_name] = time.perf_counter() - started
         if len(result) != args.layers:
             raise RuntimeError(f"expected {args.layers} layers, received {len(result)}")
         destination.mkdir(parents=True, exist_ok=True)
         for index, layer in enumerate(result, start=1):
             layer.convert("RGBA").save(destination / f"{index}.png")
+
+    timing_path.parent.mkdir(parents=True, exist_ok=True)
+    timing = {
+        "model": "Qwen/Qwen-Image-Layered",
+        "device": args.device,
+        "num_layers": args.layers,
+        "inference_steps": args.steps,
+        "resolution": args.resolution,
+        "seed": args.seed,
+        "sample_count": len(seconds_by_image),
+        "decomposition_seconds_per_image": (
+            sum(seconds_by_image.values()) / len(seconds_by_image)
+            if seconds_by_image
+            else None
+        ),
+        "seconds_by_image": seconds_by_image,
+    }
+    timing_path.write_text(json.dumps(timing, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

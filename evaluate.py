@@ -1,9 +1,10 @@
-"""Evaluate the released Res-50 adversarial examples on the Table 1 classifiers."""
+"""Evaluate Res-50 adversarial examples on the black-box target classifiers."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -12,26 +13,14 @@ from PIL import Image
 from torch.utils.data import DataLoader
 
 from data import ImageNetAttackDataset
-from models import DISPLAY_NAMES, PAPER_MODELS, load_model
-
-
-PAPER_ASR = {
-    "resnet50": 99.5,
-    "densenet121": 98.9,
-    "resnext50_32x4d": 98.6,
-    "regnet_y_8gf": 97.3,
-    "vit_base_patch16_224": 83.5,
-    "pit_b_224": 91.6,
-    "visformer_small": 95.8,
-    "swin_tiny_patch4_window7_224": 94.3,
-}
+from models import BLACK_BOX_TARGET_MODELS, DISPLAY_NAMES, load_model
 
 
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-root", default="data")
     parser.add_argument("--adv-dir", default="data/adversarial/resnet50")
-    parser.add_argument("--models", default="all", help="all or comma-separated model names")
+    parser.add_argument("--models", default="all", help="all or comma-separated target models")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
@@ -78,8 +67,10 @@ def evaluate_model(model, loader, device):
 
 def main():
     args = parse_args()
-    requested = PAPER_MODELS if args.models == "all" else tuple(args.models.split(","))
-    unknown = set(requested) - set(PAPER_MODELS)
+    requested = (
+        BLACK_BOX_TARGET_MODELS if args.models == "all" else tuple(args.models.split(","))
+    )
+    unknown = set(requested) - set(BLACK_BOX_TARGET_MODELS)
     if unknown:
         raise ValueError(f"unknown models: {sorted(unknown)}")
 
@@ -93,33 +84,30 @@ def main():
         pin_memory=args.device.startswith("cuda"),
     )
     metrics = {}
-    matches = {}
+    model_seconds = {}
+    evaluation_started = time.perf_counter()
     for name in requested:
         model = load_model(name, args.device)
+        started = time.perf_counter()
         value = evaluate_model(model, loader, args.device)
+        model_seconds[name] = time.perf_counter() - started
         metrics[name] = value
-        matches[name] = round(value, 1) == PAPER_ASR[name]
-        print(
-            f"{DISPLAY_NAMES[name]}: {value:.1f}% "
-            f"(paper {PAPER_ASR[name]:.1f}%, match={matches[name]})"
-        )
+        print(f"{DISPLAY_NAMES[name]}: {value:.1f}%")
         del model
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-    black_box = [metrics[name] for name in requested if name != "resnet50"]
-    target_average = sum(black_box) / len(black_box) if black_box else None
-    target_match = (
-        round(target_average, 1) == 94.3 if len(requested) == len(PAPER_MODELS) else None
-    )
+    target_average = sum(metrics.values()) / len(metrics) if metrics else None
     if target_average is not None:
-        print(f"Target Avg.: {target_average:.1f}% (paper 94.3%, match={target_match})")
+        print(f"Target Avg.: {target_average:.1f}%")
     output = {
         **validation,
         "source_model": "resnet50",
+        "target_models": list(requested),
         "asr_percent": metrics,
         "target_average_percent": target_average,
-        "matches_paper": {**matches, "target_average": target_match},
+        "evaluation_seconds": time.perf_counter() - evaluation_started,
+        "model_seconds": model_seconds,
     }
     if args.output:
         Path(args.output).write_text(json.dumps(output, indent=2) + "\n", encoding="utf-8")

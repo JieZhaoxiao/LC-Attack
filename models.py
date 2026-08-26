@@ -8,8 +8,12 @@ import torchvision.models as tv_models
 import torchvision.transforms as transforms
 
 
-PAPER_MODELS = (
+SOURCE_MODELS = (
     "resnet50",
+    "vit_base_patch16_224",
+)
+
+BLACK_BOX_TARGET_MODELS = (
     "densenet121",
     "resnext50_32x4d",
     "regnet_y_8gf",
@@ -18,6 +22,8 @@ PAPER_MODELS = (
     "visformer_small",
     "swin_tiny_patch4_window7_224",
 )
+
+SUPPORTED_MODELS = tuple(dict.fromkeys(SOURCE_MODELS + BLACK_BOX_TARGET_MODELS))
 
 DISPLAY_NAMES = {
     "resnet50": "Res-50",
@@ -56,8 +62,8 @@ class PreprocessingModel(nn.Module):
 
 
 def load_model(name: str, device: torch.device | str, pretrained: bool = True) -> nn.Module:
-    if name not in PAPER_MODELS:
-        raise ValueError(f"unsupported paper model: {name}")
+    if name not in SUPPORTED_MODELS:
+        raise ValueError(f"unsupported model: {name}")
     if name in tv_models.__dict__ and name not in TIMM_ALIASES:
         weights = TORCHVISION_WEIGHTS[name] if pretrained else None
         model = tv_models.__dict__[name](weights=weights)
