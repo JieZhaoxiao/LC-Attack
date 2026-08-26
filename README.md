@@ -71,8 +71,7 @@ sampling, and at most 32 new tokens. A caption is matched after lowercasing,
 removing punctuation, and normalizing common English plurals. The complete
 TorchVision ImageNet-1K category name must occur in the caption. Synonyms and
 hypernyms are not accepted. An attack is successful when this category name does
-not occur in the caption. The script saves every caption, normalized caption,
-category name, decision, and runtime so the metric can be audited.
+not occur in the caption.
 
 ## Runtime
 
