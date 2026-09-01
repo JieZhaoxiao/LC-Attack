@@ -12,14 +12,13 @@ from torch.utils.data import DataLoader
 
 from data import ImageNetAttackDataset, save_images
 from lc_attack import LCAttack
-from models import SOURCE_MODELS, load_model
+from models import SURROGATE_MODEL, load_model
 
 
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-root", default="data")
     parser.add_argument("--layer-root", default="data/layers")
-    parser.add_argument("--source-model", choices=SOURCE_MODELS, default="resnet50")
     parser.add_argument("--output-dir")
     parser.add_argument("--decomposition-timing")
     parser.add_argument("--timing-output")
@@ -52,8 +51,8 @@ def main():
         num_workers=args.workers,
         pin_memory=torch.cuda.is_available(),
     )
-    output_dir = Path(args.output_dir or f"outputs/{args.source_model}")
-    model = load_model(args.source_model, args.device)
+    output_dir = Path(args.output_dir or f"outputs/{SURROGATE_MODEL}")
+    model = load_model(SURROGATE_MODEL, args.device)
     layer_root = Path(args.layer_root) / f"L{args.layers}"
     attack = LCAttack(
         model=model,
@@ -95,7 +94,7 @@ def main():
         for name in generation_seconds.keys() & decomposition_seconds.keys()
     }
     timing = {
-        "source_model": args.source_model,
+        "source_model": SURROGATE_MODEL,
         "device": args.device,
         "batch_size": args.batch_size,
         "sample_count": len(generation_seconds),
@@ -121,7 +120,7 @@ def main():
     timing_path = Path(args.timing_output or output_dir / "generation_timing.json")
     timing_path.parent.mkdir(parents=True, exist_ok=True)
     timing_path.write_text(json.dumps(timing, indent=2) + "\n", encoding="utf-8")
-    print(f"Generated {len(generation_seconds)} images with {args.source_model}.")
+    print(f"Generated {len(generation_seconds)} images with {SURROGATE_MODEL}.")
     print(f"Attack time: {timing['attack_seconds_per_image']:.3f} seconds per image.")
     if timing["total_seconds_per_image"] is not None:
         print(

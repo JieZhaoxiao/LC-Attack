@@ -33,11 +33,10 @@ mixed.
 
 ## Attack generation
 
-Generate adversarial examples using either surrogate model:
+Generate adversarial examples using Res-50 as the fixed surrogate model:
 
 ```bash
-python generate.py --source-model resnet50 --device cuda:0
-python generate.py --source-model vit_base_patch16_224 --device cuda:0
+python generate.py --device cuda:0
 ```
 
 The alpha masks and layer order are not optimized. Spatial transformations use
@@ -47,32 +46,16 @@ image is projected into the allowed perturbation range.
 
 ## Classifier evaluation
 
-Evaluate adversarial examples on all eight normally trained models in the paper.
-The reported target average excludes the selected surrogate model:
+Evaluate the released Res-50 adversarial examples on the seven black-box target
+models in the paper:
 
 ```bash
-python evaluate.py --source-model resnet50 --device cuda:0
-python evaluate.py --source-model vit_base_patch16_224 --adv-dir outputs/vit_base_patch16_224 --device cuda:0
+python evaluate.py --device cuda:0
 ```
 
 Use `--output outputs/classifier_results.json` to save the measured ASRs and
-runtime. The released repository includes only the Res-50 adversarial examples;
-generate the ViT-B examples before running the second command.
-
-## Defense evaluation
-
-Clone [TransferAttack](https://github.com/Trustworthy-AI-Group/TransferAttack)
-and download its official AT, HGD, and NRP checkpoints. Place the checkpoints in
-`TransferAttack/defense/models`, then run:
-
-```bash
-python evaluate_defenses.py --transferattack-root /path/to/TransferAttack --source-model resnet50 --device cuda:0
-python evaluate_defenses.py --transferattack-root /path/to/TransferAttack --source-model vit_base_patch16_224 --adv-dir outputs/vit_base_patch16_224 --device cuda:0
-```
-
-The evaluator follows the official TransferAttack defense protocols: AT uses
-the 4-pixel robust checkpoint, HGD uses its released checkpoints, and NRP
-purifies each image before evaluation on ResNet-101.
+runtime. To evaluate newly generated images instead, pass
+`--adv-dir outputs/resnet50`.
 
 ## Vision language model evaluation
 

@@ -6,10 +6,7 @@ import torchvision.models as tv_models
 import torchvision.transforms as transforms
 
 
-SOURCE_MODELS = (
-    "resnet50",
-    "vit_base_patch16_224",
-)
+SURROGATE_MODEL = "resnet50"
 
 BLACK_BOX_TARGET_MODELS = (
     "densenet121",
@@ -53,7 +50,6 @@ TIMM_ALIASES = {
 
 TORCHVISION_WEIGHTS = {
     "resnet50": tv_models.ResNet50_Weights.IMAGENET1K_V2,
-    "resnet101": tv_models.ResNet101_Weights.IMAGENET1K_V2,
     "densenet121": tv_models.DenseNet121_Weights.IMAGENET1K_V1,
     "resnext50_32x4d": tv_models.ResNeXt50_32X4D_Weights.IMAGENET1K_V2,
 }
@@ -70,7 +66,7 @@ class PreprocessingModel(nn.Module):
 
 
 def load_model(name: str, device: torch.device | str, pretrained: bool = True) -> nn.Module:
-    if name not in SUPPORTED_MODELS and name != "resnet101":
+    if name not in SUPPORTED_MODELS:
         raise ValueError(f"unsupported model: {name}")
     if name in tv_models.__dict__ and name not in TIMM_ALIASES:
         weights = TORCHVISION_WEIGHTS[name] if pretrained else None
