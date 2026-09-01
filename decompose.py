@@ -22,7 +22,7 @@ def parse_args():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--steps", type=int, default=50)
     parser.add_argument("--resolution", type=int, default=640)
-    parser.add_argument("--timing-output", default="data/layers/decomposition_timing.json")
+    parser.add_argument("--timing-output")
     return parser.parse_args()
 
 
@@ -47,8 +47,8 @@ def main():
     generator = torch.Generator(device=args.device).manual_seed(args.seed)
 
     dataset = ImageNetAttackDataset(args.data_root)
-    output_root = Path(args.output_dir)
-    timing_path = Path(args.timing_output)
+    output_root = Path(args.output_dir) / f"L{args.layers}"
+    timing_path = Path(args.timing_output or output_root / "decomposition_timing.json")
     seconds_by_image = {}
     if timing_path.is_file():
         previous = json.loads(timing_path.read_text(encoding="utf-8"))

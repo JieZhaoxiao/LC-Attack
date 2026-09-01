@@ -21,7 +21,16 @@ BLACK_BOX_TARGET_MODELS = (
     "swin_tiny_patch4_window7_224",
 )
 
-SUPPORTED_MODELS = tuple(dict.fromkeys(SOURCE_MODELS + BLACK_BOX_TARGET_MODELS))
+SUPPORTED_MODELS = (
+    "resnet50",
+    "densenet121",
+    "resnext50_32x4d",
+    "regnet_y_8gf",
+    "vit_base_patch16_224",
+    "pit_b_224",
+    "visformer_small",
+    "swin_tiny_patch4_window7_224",
+)
 
 DISPLAY_NAMES = {
     "resnet50": "Res-50",
@@ -44,6 +53,7 @@ TIMM_ALIASES = {
 
 TORCHVISION_WEIGHTS = {
     "resnet50": tv_models.ResNet50_Weights.IMAGENET1K_V2,
+    "resnet101": tv_models.ResNet101_Weights.IMAGENET1K_V2,
     "densenet121": tv_models.DenseNet121_Weights.IMAGENET1K_V1,
     "resnext50_32x4d": tv_models.ResNeXt50_32X4D_Weights.IMAGENET1K_V2,
 }
@@ -60,7 +70,7 @@ class PreprocessingModel(nn.Module):
 
 
 def load_model(name: str, device: torch.device | str, pretrained: bool = True) -> nn.Module:
-    if name not in SUPPORTED_MODELS:
+    if name not in SUPPORTED_MODELS and name != "resnet101":
         raise ValueError(f"unsupported model: {name}")
     if name in tv_models.__dict__ and name not in TIMM_ALIASES:
         weights = TORCHVISION_WEIGHTS[name] if pretrained else None

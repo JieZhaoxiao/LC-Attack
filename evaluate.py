@@ -11,14 +11,15 @@ from PIL import Image
 from torch.utils.data import DataLoader
 
 from data import ImageNetAttackDataset
-from models import BLACK_BOX_TARGET_MODELS, DISPLAY_NAMES, load_model
+from models import DISPLAY_NAMES, SOURCE_MODELS, SUPPORTED_MODELS, load_model
 
 
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-root", default="data")
-    parser.add_argument("--adv-dir", default="data/adversarial/resnet50")
-    parser.add_argument("--models", default="all", help="all or comma-separated target models")
+    parser.add_argument("--source-model", choices=SOURCE_MODELS, default="resnet50")
+    parser.add_argument("--adv-dir")
+    parser.add_argument("--models", default="all", help="all or comma-separated models")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
@@ -65,15 +66,14 @@ def evaluate_model(model, loader, device):
 
 def main():
     args = parse_args()
-    requested = (
-        BLACK_BOX_TARGET_MODELS if args.models == "all" else tuple(args.models.split(","))
-    )
-    unknown = set(requested) - set(BLACK_BOX_TARGET_MODELS)
+    requested = SUPPORTED_MODELS if args.models == "all" else tuple(args.models.split(","))
+    unknown = set(requested) - set(SUPPORTED_MODELS)
     if unknown:
         raise ValueError(f"unknown models: {sorted(unknown)}")
 
-    validation = validate_data(args.data_root, args.adv_dir)
-    dataset = ImageNetAttackDataset(args.data_root, args.adv_dir)
+    adversarial_dir = args.adv_dir or f"data/adversarial/{args.source_model}"
+    validation = validate_data(args.data_root, adversarial_dir)
+    dataset = ImageNetAttackDataset(args.data_root, adversarial_dir)
     loader = DataLoader(
         dataset,
         batch_size=args.batch_size,
@@ -95,13 +95,18 @@ def main():
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-    target_average = sum(metrics.values()) / len(metrics) if metrics else None
+    target_metrics = {
+        name: value for name, value in metrics.items() if name != args.source_model
+    }
+    target_average = (
+        sum(target_metrics.values()) / len(target_metrics) if target_metrics else None
+    )
     if target_average is not None:
         print(f"Target Avg.: {target_average:.1f}%")
     output = {
         **validation,
-        "source_model": "resnet50",
-        "target_models": list(requested),
+        "source_model": args.source_model,
+        "evaluated_models": list(requested),
         "asr_percent": metrics,
         "target_average_percent": target_average,
         "evaluation_seconds": time.perf_counter() - evaluation_started,

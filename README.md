@@ -27,6 +27,10 @@ automatically and decompose every clean image into ordered RGBA layers:
 python decompose.py --device cuda:0
 ```
 
+Layers are stored under `data/layers/L4` by default. Changing `--layers` uses a
+separate subdirectory, so decompositions with different values of `L` are not
+mixed.
+
 ## Attack generation
 
 Generate adversarial examples using either surrogate model:
@@ -43,16 +47,32 @@ image is projected into the allowed perturbation range.
 
 ## Classifier evaluation
 
-Evaluate the released Res-50 adversarial examples on the seven black-box target
-classifiers in the paper:
+Evaluate adversarial examples on all eight normally trained models in the paper.
+The reported target average excludes the selected surrogate model:
 
 ```bash
-python evaluate.py --device cuda:0
+python evaluate.py --source-model resnet50 --device cuda:0
+python evaluate.py --source-model vit_base_patch16_224 --adv-dir outputs/vit_base_patch16_224 --device cuda:0
 ```
 
 Use `--output outputs/classifier_results.json` to save the measured ASRs and
-runtime. The evaluation does not load the Res-50 surrogate, defended models, or
-vision language models.
+runtime. The released repository includes only the Res-50 adversarial examples;
+generate the ViT-B examples before running the second command.
+
+## Defense evaluation
+
+Clone [TransferAttack](https://github.com/Trustworthy-AI-Group/TransferAttack)
+and download its official AT, HGD, and NRP checkpoints. Place the checkpoints in
+`TransferAttack/defense/models`, then run:
+
+```bash
+python evaluate_defenses.py --transferattack-root /path/to/TransferAttack --source-model resnet50 --device cuda:0
+python evaluate_defenses.py --transferattack-root /path/to/TransferAttack --source-model vit_base_patch16_224 --adv-dir outputs/vit_base_patch16_224 --device cuda:0
+```
+
+The evaluator follows the official TransferAttack defense protocols: AT uses
+the 4-pixel robust checkpoint, HGD uses its released checkpoints, and NRP
+purifies each image before evaluation on ResNet-101.
 
 ## Vision language model evaluation
 

@@ -21,7 +21,7 @@ def parse_args():
     parser.add_argument("--layer-root", default="data/layers")
     parser.add_argument("--source-model", choices=SOURCE_MODELS, default="resnet50")
     parser.add_argument("--output-dir")
-    parser.add_argument("--decomposition-timing", default="data/layers/decomposition_timing.json")
+    parser.add_argument("--decomposition-timing")
     parser.add_argument("--timing-output")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--batch-size", type=int, default=1)
@@ -54,9 +54,10 @@ def main():
     )
     output_dir = Path(args.output_dir or f"outputs/{args.source_model}")
     model = load_model(args.source_model, args.device)
+    layer_root = Path(args.layer_root) / f"L{args.layers}"
     attack = LCAttack(
         model=model,
-        layer_root=args.layer_root,
+        layer_root=layer_root,
         device=args.device,
         num_layers=args.layers,
         num_variations=args.variations,
@@ -81,9 +82,13 @@ def main():
         save_images(output_dir, adversarial, list(image_names))
 
     decomposition_seconds = {}
-    decomposition_path = Path(args.decomposition_timing)
+    decomposition_path = Path(
+        args.decomposition_timing or layer_root / "decomposition_timing.json"
+    )
     if decomposition_path.is_file():
         payload = json.loads(decomposition_path.read_text(encoding="utf-8"))
+        if payload.get("num_layers") != args.layers:
+            raise ValueError("decomposition timing does not match --layers")
         decomposition_seconds = payload.get("seconds_by_image", {})
     combined = {
         name: generation_seconds[name] + float(decomposition_seconds[name])
