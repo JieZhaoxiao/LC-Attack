@@ -1,6 +1,6 @@
 # LC-Attack
 
-Official PyTorch implementation of **Layered Composition Attack (LC-Attack)**.
+Official PyTorch implementation of **Layerwise Transformations and Image Composition for Adversarial Transfer** (LC-Attack).
 LC-Attack represents an image as ordered RGBA layers, optimizes the RGB content
 of each layer, and uses rebuilt images to improve adversarial transferability.
 
