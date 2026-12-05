@@ -8,7 +8,7 @@ import torch.nn as nn
 from layers import alpha_composite, apply_transform_chain, load_layer_batch, sample_transform_chain
 
 
-class LCAttack:
+class LTIC:
     VARIATION_SCALES = (0.5, 1.0, 1.5, 2.0, 2.5, 3.0)
 
     def __init__(

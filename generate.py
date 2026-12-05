@@ -11,7 +11,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from data import ImageNetAttackDataset, save_images
-from lc_attack import LCAttack
+from ltic import LTIC
 from models import SURROGATE_MODEL, load_model
 
 
@@ -54,7 +54,7 @@ def main():
     output_dir = Path(args.output_dir or f"outputs/{SURROGATE_MODEL}")
     model = load_model(SURROGATE_MODEL, args.device)
     layer_root = Path(args.layer_root) / f"L{args.layers}"
-    attack = LCAttack(
+    attack = LTIC(
         model=model,
         layer_root=layer_root,
         device=args.device,
